@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web in Window</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --surface: #171b24;
+      --surface-alt: #1e2431;
+      --border: #2c3342;
+      --text: #eef2f8;
+      --muted: #8e9aae;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --accent-soft: rgba(14, 165, 233, 0.16);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    .toolbar {
+      height: 44px;
+      min-height: 44px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+    }
+
+    .nav-group,
+    .tools-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .icon-btn.bookmarked {
+      color: var(--amber);
+    }
+
+    .icon-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .pill-btn {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .url-wrap {
+      flex: 1;
+      min-width: 120px;
+      height: 29px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      padding: 0 6px 0 10px;
+      gap: 6px;
+      transition: border-color 0.15s;
+    }
+
+    .url-wrap:focus-within {
+      border-color: var(--accent);
+    }
+
+    .url-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      user-select: text;
+    }
+
+    .url-input::placeholder {
+      color: var(--muted);
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .drag-spacer {
+      display: none;
+      width: 18px;
+      height: 28px;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      cursor: grab;
+    }
+
+    .frameless-only {
+      display: none;
+    }
+
+    body.frameless .drag-spacer,
+    body.frameless .frameless-only {
+      display: inline-flex;
+    }
+
+    .home-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 36px 28px 32px;
+      background:
+        radial-gradient(760px 380px at 50% -110px, rgba(14, 165, 233, 0.14), transparent 70%),
+        var(--bg);
+    }
+
+    body.browsing .home-view {
+      display: none;
+    }
+
+    .home-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .hero-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #161f30, #1f2b40);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      font-size: 13.5px;
+      color: var(--muted);
+      max-width: 520px;
+    }
+
+    .hero-search {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .hero-search input {
+      flex: 1;
+      height: 42px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 0 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      transition: border-color 0.15s;
+    }
+
+    .hero-search input:focus {
+      border-color: var(--accent);
+    }
+
+    .primary-btn {
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 11px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: filter 0.14s, transform 0.12s;
+      white-space: nowrap;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .small-btn {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+
+    .small-btn:hover {
+      border-color: var(--accent);
+      background: var(--surface-alt);
+    }
+
+    .bookmarks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
+    }
+
+    .bm-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: border-color 0.14s, transform 0.12s, background 0.14s;
+    }
+
+    .bm-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-alt);
+      transform: translateY(-1px);
+    }
+
+    .bm-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      padding-right: 22px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bm-url {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-family: Consolas, "Cascadia Mono", monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bm-del {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.12s, background 0.12s, color 0.12s;
+    }
+
+    .bm-card:hover .bm-del {
+      opacity: 1;
+    }
+
+    .bm-del:hover {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    .add-form {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .add-form.open {
+      display: flex;
+    }
+
+    .add-form input {
+      flex: 1;
+      height: 32px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 10px;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      user-select: text;
+    }
+
+    .add-form input:focus {
+      border-color: var(--accent);
+    }
+
+    .recent-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .recent-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      color: var(--muted);
+      cursor: pointer;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: border-color 0.14s, color 0.14s;
+    }
+
+    .recent-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .bottom-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .switch-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .switch {
+      width: 34px;
+      height: 19px;
+      border-radius: 999px;
+      background: var(--border);
+      position: relative;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.15s;
+    }
+
+    .switch.on {
+      background: var(--accent-strong);
+    }
+
+    .switch.on::after {
+      transform: translateX(15px);
+    }
+
+    .shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar" id="toolbar">
+      <div class="drag-spacer" id="drag-handle" title="Move window">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg>
+      </div>
+
+      <div class="nav-group">
+        <button class="icon-btn" id="btn-back" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-forward" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-reload" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-home" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+        </button>
+      </div>
+
+      <div class="url-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8e9aae" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <input class="url-input" id="url-input" type="text" autocomplete="off" spellcheck="false" />
+        <button class="icon-btn" id="btn-star" type="button" style="width:24px;height:22px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
+      </div>
+
+      <div class="tools-group">
+        <button class="icon-btn" id="btn-pin" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+        </button>
+        <button class="pill-btn" id="btn-opacity" type="button">100%</button>
+        <button class="icon-btn" id="btn-frameless" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="8" x2="21" y2="8"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-zen" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+
+        <div class="lang-toggle">
+          <button class="lang-btn" id="lang-pl" type="button">PL</button>
+          <button class="lang-btn" id="lang-en" type="button">EN</button>
+        </div>
+
+        <button class="icon-btn frameless-only" id="btn-min" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="icon-btn danger frameless-only" id="btn-close" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="home-view" id="home-view">
+      <div class="home-inner">
+        <section class="hero">
+          <div class="hero-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+              <rect x="2.5" y="3.5" width="19" height="17" rx="3.5" stroke="#38bdf8" stroke-width="1.9"/>
+              <line x1="2.5" y1="8.5" x2="21.5" y2="8.5" stroke="#38bdf8" stroke-width="1.6"/>
+              <circle cx="18" cy="6" r="1.4" fill="#10b981"/>
+              <circle cx="12" cy="14.5" r="3.6" stroke="#38bdf8" stroke-width="1.5"/>
+              <line x1="8.5" y1="14.5" x2="15.5" y2="14.5" stroke="#38bdf8" stroke-width="1.2"/>
+              <ellipse cx="12" cy="14.5" rx="1.7" ry="3.6" stroke="#38bdf8" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <h1>Web in Window</h1>
+          <p id="hero-desc"></p>
+          <form class="hero-search" id="hero-form">
+            <input id="hero-url" type="text" autocomplete="off" spellcheck="false" />
+            <button class="primary-btn" id="hero-open" type="submit"></button>
+          </form>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <span class="section-title" id="lbl-bookmarks"></span>
+            <button class="small-btn" id="btn-toggle-add" type="button"></button>
+          </div>
+          <form class="add-form" id="add-form">
+            <input id="add-title" type="text" />
+            <input id="add-url" type="text" />
+            <button class="small-btn" id="btn-save-bm" type="submit" style="border-color:var(--accent);color:var(--accent);"></button>
+          </form>
+          <div class="bookmarks-grid" id="bookmarks-grid"></div>
+        </section>
+
+        <section id="recent-section">
+          <div class="section-head">
+            <span class="section-title" id="lbl-recent"></span>
+            <button class="small-btn" id="btn-clear-recent" type="button"></button>
+          </div>
+          <div class="recent-list" id="recent-list"></div>
+        </section>
+
+        <section class="bottom-strip">
+          <div class="switch-row" id="toggle-open-last">
+            <div class="switch" id="sw-open-last"></div>
+            <span id="lbl-open-last"></span>
+          </div>
+          <div class="shortcuts">
+            <span><span class="kbd">F9</span> <span id="k-zen"></span></span>
+            <span><span class="kbd">F11</span> <span id="k-full"></span></span>
+            <span><span class="kbd">Ctrl+L</span> <span id="k-url"></span></span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      pl: {
+        urlPlaceholder: "Wpisz adres URL, np. localhost:3000 lub youtube.com...",
+        heroDesc: "Otwórz dowolną stronę, aplikację lokalną albo odtwarzacz w lekkim, pływającym oknie — z przypinaniem na wierzchu i przezroczystością.",
+        heroOpen: "Otwórz",
+        bookmarks: "Zapisane zakładki",
+        addBookmark: "+ Dodaj",
+        titlePlaceholder: "Nazwa (np. Mój panel)",
+        linkPlaceholder: "Adres (np. localhost:3000)",
+        save: "Zapisz",
+        recent: "Ostatnio otwierane",
+        clear: "Wyczyść",
+        openLast: "Otwórz ostatnią stronę przy starcie",
+        kZen: "Schowaj/pokaż pasek",
+        kFull: "Pełny ekran",
+        kUrl: "Pasek adresu",
+        tipBack: "Wstecz (Alt+←)",
+        tipFwd: "Dalej (Alt+→)",
+        tipReload: "Odśwież (F5)",
+        tipHome: "Ekran startowy i zakładki",
+        tipStar: "Zapisz / usuń zakładkę",
+        tipPin: "Zawsze na wierzchu (Always on Top)",
+        tipOpacity: "Przezroczystość okna (klik = zmień, PPM = 100%)",
+        tipFrameless: "Tryb bez ramki okna",
+        tipZen: "Schowaj pasek (F9 aby przywrócić)",
+        emptyBm: "Brak zakładek — kliknij „+ Dodaj” albo gwiazdkę na pasku."
+      },
+      en: {
+        urlPlaceholder: "Enter URL, e.g. localhost:3000 or youtube.com...",
+        heroDesc: "Open any website, local dev server, or player in a sleek floating window — with always-on-top pinning and window opacity.",
+        heroOpen: "Open",
+        bookmarks: "Saved Bookmarks",
+        addBookmark: "+ Add",
+        titlePlaceholder: "Title (e.g. Local App)",
+        linkPlaceholder: "URL (e.g. localhost:3000)",
+        save: "Save",
+        recent: "Recently Opened",
+        clear: "Clear",
+        openLast: "Reopen last page on startup",
+        kZen: "Hide/show bar",
+        kFull: "Fullscreen",
+        kUrl: "Focus URL",
+        tipBack: "Back (Alt+Left)",
+        tipFwd: "Forward (Alt+Right)",
+        tipReload: "Reload (F5)",
+        tipHome: "Home & Bookmarks",
+        tipStar: "Toggle bookmark",
+        tipPin: "Always on Top",
+        tipOpacity: "Window opacity (click to cycle, right-click = 100%)",
+        tipFrameless: "Frameless window mode",
+        tipZen: "Hide toolbar (press F9 to restore)",
+        emptyBm: "No bookmarks yet — click '+ Add' or star any page."
+      }
+    };
+
+    let state = {
+      lang: "pl",
+      browsing: false,
+      currentUrl: "",
+      alwaysOnTop: false,
+      opacity: 100,
+      frameless: false,
+      openLastOnStart: false,
+      bookmarks: [],
+      recentUrls: []
+    };
+
+    function send(payload) {
+      if (window.ipc) {
+        window.ipc.postMessage(JSON.stringify(payload));
+      }
+    }
+
+    function applyState(next) {
+      state = Object.assign({}, state, next);
+      const t = I18N[state.lang] || I18N.en;
+      document.documentElement.lang = state.lang;
+      document.body.classList.toggle("browsing", !!state.browsing);
+      document.body.classList.toggle("frameless", !!state.frameless);
+
+      const urlInput = document.getElementById("url-input");
+      if (document.activeElement !== urlInput) {
+        urlInput.value = state.currentUrl || "";
+      }
+      urlInput.placeholder = t.urlPlaceholder;
+      document.getElementById("hero-url").placeholder = t.urlPlaceholder;
+      document.getElementById("hero-desc").textContent = t.heroDesc;
+      document.getElementById("hero-open").textContent = t.heroOpen;
+      document.getElementById("lbl-bookmarks").textContent = t.bookmarks;
+      document.getElementById("btn-toggle-add").textContent = t.addBookmark;
+      document.getElementById("add-title").placeholder = t.titlePlaceholder;
+      document.getElementById("add-url").placeholder = t.linkPlaceholder;
+      document.getElementById("btn-save-bm").textContent = t.save;
+      document.getElementById("lbl-recent").textContent = t.recent;
+      document.getElementById("btn-clear-recent").textContent = t.clear;
+      document.getElementById("lbl-open-last").textContent = t.openLast;
+      document.getElementById("k-zen").textContent = t.kZen;
+      document.getElementById("k-full").textContent = t.kFull;
+      document.getElementById("k-url").textContent = t.kUrl;
+
+      document.getElementById("btn-back").title = t.tipBack;
+      document.getElementById("btn-forward").title = t.tipFwd;
+      document.getElementById("btn-reload").title = t.tipReload;
+      document.getElementById("btn-home").title = t.tipHome;
+      document.getElementById("btn-star").title = t.tipStar;
+      document.getElementById("btn-pin").title = t.tipPin;
+      document.getElementById("btn-opacity").title = t.tipOpacity;
+      document.getElementById("btn-frameless").title = t.tipFrameless;
+      document.getElementById("btn-zen").title = t.tipZen;
+
+      document.getElementById("btn-pin").classList.toggle("active", !!state.alwaysOnTop);
+      document.getElementById("btn-frameless").classList.toggle("active", !!state.frameless);
+      const opBtn = document.getElementById("btn-opacity");
+      opBtn.textContent = state.opacity + "%";
+      opBtn.classList.toggle("active", state.opacity < 100);
+
+      const isBookmarked = state.currentUrl && state.bookmarks.some((b) => b.url === state.currentUrl);
+      const starBtn = document.getElementById("btn-star");
+      starBtn.classList.toggle("bookmarked", !!isBookmarked);
+      starBtn.querySelector("polygon").setAttribute("fill", isBookmarked ? "#f59e0b" : "none");
+
+      document.getElementById("lang-pl").classList.toggle("active", state.lang === "pl");
+      document.getElementById("lang-en").classList.toggle("active", state.lang === "en");
+      document.getElementById("sw-open-last").classList.toggle("on", !!state.openLastOnStart);
+
+      renderBookmarks(t);
+      renderRecent();
+    }
+
+    function renderBookmarks(t) {
+      const grid = document.getElementById("bookmarks-grid");
+      grid.innerHTML = "";
+      if (!state.bookmarks || state.bookmarks.length === 0) {
+        const msg = document.createElement("div");
+        msg.className = "empty-msg";
+        msg.textContent = t.emptyBm;
+        grid.appendChild(msg);
+        return;
+      }
+      state.bookmarks.forEach((bm) => {
+        const card = document.createElement("div");
+        card.className = "bm-card";
+        card.addEventListener("click", () => send({ type: "navigate", url: bm.url }));
+
+        const title = document.createElement("div");
+        title.className = "bm-title";
+        title.textContent = bm.title;
+
+        const url = document.createElement("div");
+        url.className = "bm-url";
+        url.textContent = bm.url.replace(/^https?:\/\//, "");
+
+        const del = document.createElement("button");
+        del.className = "bm-del";
+        del.type = "button";
+        del.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+        del.addEventListener("click", (e) => {
+          e.stopPropagation();
+          send({ type: "remove_bookmark", url: bm.url });
+        });
+
+        card.appendChild(title);
+        card.appendChild(url);
+        card.appendChild(del);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderRecent() {
+      const sec = document.getElementById("recent-section");
+      const list = document.getElementById("recent-list");
+      list.innerHTML = "";
+      if (!state.recentUrls || state.recentUrls.length === 0) {
+        sec.style.display = "none";
+        return;
+      }
+      sec.style.display = "block";
+      state.recentUrls.forEach((u) => {
+        const chip = document.createElement("button");
+        chip.className = "recent-chip";
+        chip.type = "button";
+        chip.title = u;
+        chip.textContent = u.replace(/^https?:\/\//, "");
+        chip.addEventListener("click", () => send({ type: "navigate", url: u }));
+        list.appendChild(chip);
+      });
+    }
+
+    window.__updateChromeState = applyState;
+    window.__focusUrlBar = function () {
+      const el = state.browsing ? document.getElementById("url-input") : document.getElementById("hero-url");
+      el.focus();
+      el.select();
+    };
+
+    document.getElementById("btn-back").addEventListener("click", () => send({ type: "back" }));
+    document.getElementById("btn-forward").addEventListener("click", () => send({ type: "forward" }));
+    document.getElementById("btn-reload").addEventListener("click", () => send({ type: "reload" }));
+    document.getElementById("btn-home").addEventListener("click", () => send({ type: "home" }));
+    document.getElementById("btn-star").addEventListener("click", () => send({ type: "toggle_bookmark" }));
+    document.getElementById("btn-pin").addEventListener("click", () => send({ type: "toggle_pin" }));
+    document.getElementById("btn-opacity").addEventListener("click", () => send({ type: "cycle_opacity" }));
+    document.getElementById("btn-opacity").addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      send({ type: "set_opacity", value: 100 });
+    });
+    document.getElementById("btn-frameless").addEventListener("click", () => send({ type: "toggle_frameless" }));
+    document.getElementById("btn-zen").addEventListener("click", () => send({ type: "toggle_bar" }));
+    document.getElementById("lang-pl").addEventListener("click", () => send({ type: "set_lang", lang: "pl" }));
+    document.getElementById("lang-en").addEventListener("click", () => send({ type: "set_lang", lang: "en" }));
+    document.getElementById("btn-min").addEventListener("click", () => send({ type: "minimize" }));
+    document.getElementById("btn-close").addEventListener("click", () => send({ type: "close" }));
+
+    document.getElementById("drag-handle").addEventListener("mousedown", (e) => {
+      if (e.button === 0) send({ type: "drag_window" });
+    });
+    document.getElementById("toolbar").addEventListener("mousedown", (e) => {
+      if (state.frameless && e.target === document.getElementById("toolbar") && e.button === 0) {
+        send({ type: "drag_window" });
+      }
+    });
+
+    document.getElementById("url-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const val = e.target.value.trim();
+        if (val) send({ type: "navigate", url: val });
+      }
+    });
+
+    document.getElementById("hero-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = document.getElementById("hero-url").value.trim();
+      if (val) send({ type: "navigate", url: val });
+    });
+
+    document.getElementById("btn-toggle-add").addEventListener("click", () => {
+      const form = document.getElementById("add-form");
+      form.classList.toggle("open");
+      if (form.classList.contains("open")) {
+        document.getElementById("add-title").focus();
+      }
+    });
+
+    document.getElementById("add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("add-title").value.trim();
+      const url = document.getElementById("add-url").value.trim();
+      if (!url) return;
+      send({ type: "add_bookmark", title, url });
+      document.getElementById("add-title").value = "";
+      document.getElementById("add-url").value = "";
+      document.getElementById("add-form").classList.remove("open");
+    });
+
+    document.getElementById("btn-clear-recent").addEventListener("click", () => send({ type: "clear_recent" }));
+    document.getElementById("toggle-open-last").addEventListener("click", () => {
+      send({ type: "set_open_last", value: !state.openLastOnStart });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "F9" || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "b")) {
+        e.preventDefault();
+        send({ type: "toggle_bar" });
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        send({ type: "toggle_fullscreen" });
+      } else if (e.ctrlKey && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        window.__focusUrlBar();
+      }
+    });
+
+    send({ type: "ready" });
+  </script>
+</body>
+</html>

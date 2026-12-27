@@ -1,0 +1,31 @@
+[package]
+name = "web-in-window"
+version = "1.0.0"
+edition = "2024"
+authors = ["SoftAntler"]
+description = "Lightweight standalone Windows WebView2 mini-browser for opening any website or localhost app in a clean, floating, always-on-top window."
+license = "MIT"
+repository = "https://github.com/SoftAntler/web-in-window-win"
+
+[dependencies]
+tao = "0.32"
+wry = "0.50"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+png = "0.17"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Globalization",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

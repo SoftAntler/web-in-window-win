@@ -1,0 +1,11 @@
+/target
+/dist
+*.pfx
+*.p12
+*.cer
+*.key
+*.pem
+*.snk
+*.log
+.DS_Store
+Thumbs.db
